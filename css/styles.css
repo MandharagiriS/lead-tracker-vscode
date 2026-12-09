@@ -1123,6 +1123,83 @@ header h1::before {
   border: 1px solid #98e5ff;
 }
 
+/* Animated command borders */
+.box,
+.sheet,
+.q,
+.col,
+.history-list {
+  position: relative;
+  overflow: hidden;
+}
+.box::before,
+.sheet::before,
+.q::before,
+.col::before,
+.history-list::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: -38%;
+  width: 24%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(112, 215, 255, 0.28), transparent);
+  transform: skewX(-18deg);
+  animation: border-scan 8s ease-in-out infinite;
+}
+.box > *,
+.sheet > *,
+.q > *,
+.col > *,
+.history-list > * {
+  position: relative;
+  z-index: 1;
+}
+.tabs .tab[aria-pressed="true"] {
+  animation: active-signal 2.4s ease-in-out infinite;
+}
+.drange[aria-pressed="true"] {
+  animation: active-signal 2.4s ease-in-out infinite;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(112, 215, 255, 0.10), 0 0 18px rgba(112, 215, 255, 0.08);
+  animation: focus-pulse 1.8s ease-in-out infinite;
+}
+.alert:not([hidden]) {
+  border-left: 3px solid var(--hero-red);
+  animation: alert-signal 2.8s ease-in-out infinite;
+}
+.wrap::before {
+  animation: top-signal 5.5s linear infinite;
+}
+@keyframes border-scan {
+  0%, 68%, 100% { left: -38%; opacity: 0; }
+  72% { opacity: 1; }
+  88% { left: 112%; opacity: 0.45; }
+}
+@keyframes active-signal {
+  0%, 100% { box-shadow: 0 0 0 rgba(112, 215, 255, 0); }
+  50% { box-shadow: 0 0 16px rgba(112, 215, 255, 0.22); }
+}
+@keyframes focus-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(112, 215, 255, 0.08); }
+  50% { box-shadow: 0 0 0 3px rgba(112, 215, 255, 0.16), 0 0 16px rgba(112, 215, 255, 0.08); }
+}
+@keyframes alert-signal {
+  0%, 100% { border-left-color: var(--hero-red); }
+  50% { border-left-color: #ff8a94; }
+}
+@keyframes top-signal {
+  0% { filter: brightness(0.85); }
+  50% { filter: brightness(1.35); }
+  100% { filter: brightness(0.85); }
+}
+
 /* Dark premium dashboard */
 header {
   padding: 22px 0 16px;
