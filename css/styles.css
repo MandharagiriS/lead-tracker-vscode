@@ -1,21 +1,21 @@
 :root {
-  --bg: #07090d;
-  --surface: #10151f;
-  --surface-2: #151c29;
-  --ink: #f4f7ff;
-  --muted: #98a5b8;
-  --line: #26354a;
-  --shadow: rgba(0, 0, 0, 0.52);
-  --track: #202938;
-  --dot: #101723;
-  --on: #07090d;
-  --pending: #f2c94c;
-  --processing: #4d87df;
-  --win: #f2c94c;
-  --dead: #dc4654;
-  --accent: #70d7ff;
-  --hero-red: #e52b38;
-  --gold: #f2c94c;
+  --bg: #071510;
+  --surface: rgba(13, 39, 32, 0.92);
+  --surface-2: #12382f;
+  --ink: #edfff7;
+  --muted: #91b9aa;
+  --line: rgba(139, 238, 196, 0.24);
+  --shadow: rgba(0, 0, 0, 0.48);
+  --track: #17483b;
+  --dot: #0b211a;
+  --on: #071510;
+  --pending: #f0d768;
+  --processing: #67a7cf;
+  --win: #69e8b4;
+  --dead: #ef7d79;
+  --accent: #69e8b4;
+  --hero-red: #ef7d79;
+  --gold: #f0d768;
   color-scheme: dark;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
@@ -33,8 +33,8 @@ body {
   margin: 0;
   background-color: var(--bg);
   background-image:
-    radial-gradient(620px 420px at 84% -12%, rgba(229, 43, 56, 0.20), transparent),
-    radial-gradient(480px 300px at 8% 18%, rgba(112, 215, 255, 0.09), transparent),
+    radial-gradient(620px 420px at 84% -12%, rgba(105, 232, 180, 0.18), transparent),
+    radial-gradient(480px 300px at 8% 18%, rgba(103, 167, 207, 0.10), transparent),
     linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
   background-size: auto, auto, 32px 32px, 32px 32px;
@@ -1121,6 +1121,164 @@ header h1::before {
   background: var(--accent);
   color: #061019;
   border: 1px solid #98e5ff;
+}
+
+/* Aurora data flow - independent visual system */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    conic-gradient(from 180deg at 70% 30%, transparent 0 18%, rgba(105, 232, 180, 0.12) 24%, transparent 34%, rgba(103, 167, 207, 0.10) 48%, transparent 58%);
+  filter: blur(28px);
+  animation: aurora-drift 14s ease-in-out infinite alternate;
+}
+.wrap::before {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), #67a7cf, var(--gold), transparent);
+  background-size: 220% 100%;
+  box-shadow: 0 0 18px rgba(105, 232, 180, 0.20);
+  animation: aurora-line 6s ease-in-out infinite;
+}
+header h1 {
+  text-transform: none;
+  letter-spacing: 0;
+  color: #effff7;
+  text-shadow: 0 0 20px rgba(105, 232, 180, 0.12);
+  animation: aurora-title 5s ease-in-out infinite;
+}
+header h1::before {
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(105, 232, 180, 0.55);
+  background: radial-gradient(circle, #effff7 0 10%, var(--accent) 12% 20%, transparent 22%);
+  box-shadow: 0 0 22px rgba(105, 232, 180, 0.34);
+  vertical-align: -8px;
+  animation: aurora-orbit 4.8s linear infinite;
+}
+.tabs,
+.box,
+.sheet,
+.q,
+.col,
+.history-list {
+  border-color: var(--line);
+  backdrop-filter: blur(14px);
+}
+.tabs {
+  background: rgba(13, 39, 32, 0.72);
+}
+.box,
+.sheet,
+.report-card,
+.course-card,
+.source-card,
+.lost-card,
+.owner-card,
+.mt-card,
+.dash-tools {
+  background:
+    linear-gradient(145deg, rgba(16, 55, 45, 0.82), rgba(8, 27, 23, 0.90));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.26), inset 0 1px rgba(220, 255, 239, 0.035);
+}
+.score {
+  background:
+    radial-gradient(220px 220px at 18% 50%, rgba(105, 232, 180, 0.13), transparent),
+    linear-gradient(135deg, rgba(15, 69, 55, 0.96), rgba(8, 27, 23, 0.96));
+  border-color: rgba(105, 232, 180, 0.34);
+}
+.score::after {
+  content: "LIVE SIGNALS";
+  color: rgba(105, 232, 180, 0.48);
+}
+.mt-card {
+  background:
+    radial-gradient(220px 160px at 100% 0%, rgba(103, 167, 207, 0.16), transparent),
+    rgba(13, 39, 32, 0.92);
+}
+.tabs .tab[aria-pressed="true"] {
+  background: var(--accent);
+  color: #062018;
+  border-color: var(--accent);
+}
+.drange[aria-pressed="true"] {
+  background: var(--accent);
+  color: #062018;
+  border-color: var(--accent);
+}
+.btn {
+  background: var(--accent);
+  color: #062018;
+  border-color: #9cf0cd;
+}
+.btn.ghost {
+  background: rgba(13, 39, 32, 0.86);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.nums b {
+  color: #effff7;
+  text-shadow: 0 0 20px rgba(105, 232, 180, 0.16);
+}
+.ring {
+  border-radius: 50%;
+  filter: drop-shadow(0 0 14px rgba(105, 232, 180, 0.22));
+}
+.ring::before,
+.ring::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ring::before {
+  inset: 8px;
+  border: 1px solid rgba(105, 232, 180, 0.18);
+  animation: aurora-orbit 9s linear infinite;
+}
+.ring::after {
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  top: -2px;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  transform-origin: 50% 77px;
+  animation: aurora-orbit 5s linear infinite;
+}
+.alert {
+  background: rgba(240, 215, 104, 0.08);
+  border-color: rgba(240, 215, 104, 0.32);
+  color: #f4e59d;
+}
+.q[aria-pressed="true"] {
+  border-color: var(--accent);
+  outline-color: var(--accent);
+  box-shadow: 0 0 28px rgba(105, 232, 180, 0.10);
+}
+.toast {
+  background: var(--accent);
+  color: #062018;
+  border-color: #9cf0cd;
+}
+@keyframes aurora-drift {
+  0% { transform: translate3d(-3%, -2%, 0) rotate(-4deg) scale(1); }
+  100% { transform: translate3d(4%, 3%, 0) rotate(8deg) scale(1.08); }
+}
+@keyframes aurora-line {
+  0%, 100% { background-position: 0 0; filter: brightness(0.8); }
+  50% { background-position: 100% 0; filter: brightness(1.35); }
+}
+@keyframes aurora-title {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.14); }
+}
+@keyframes aurora-orbit {
+  to { transform: rotate(360deg); }
 }
 
 /* Cinematic Avengers-style command HUD */
