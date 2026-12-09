@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Lead Tracker</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css?v=5" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>Lead Tracker</h1>
+          <p id="hp">Track every lead from Pending to Win.</p>
+        </div>
+        <div class="bar" style="margin: 0">
+          <button class="btn" id="add">Add lead</button
+          ><button class="btn ghost" id="logout">Log out</button>
+        </div>
+      </header>
+
+      <div class="tabs">
+        <button class="btn ghost tab" id="tab-dash" aria-pressed="true">
+          Dashboard</button
+        ><button class="btn ghost tab" id="tab-board" aria-pressed="false">
+          Leads</button
+        ><button class="btn ghost tab" id="tab-fu" aria-pressed="false">
+          Follow-ups
+        </button>
+      </div>
+      <div id="v-board" hidden>
+        <details class="box fpanel" open>
+          <summary>Filters <span id="fcount"></span></summary>
+          <div class="fgrid2" id="fgrid2"></div>
+          <div class="bar" style="margin: 14px 0 0">
+            <button class="btn ghost sm" id="fclear" type="button">
+              Clear filters</button
+            ><button class="btn ghost sm" id="csvout" type="button">
+              Export CSV</button
+            ><button class="btn ghost sm" id="csvin" type="button">
+              Import CSV</button
+            ><input
+              id="csvfile"
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+            /><span id="lcount" class="empty"></span>
+          </div>
+        </details>
+        <div class="box" style="padding: 6px 14px" id="board"></div>
+      </div>
+      <div id="v-dash">
+        <div class="box dash-tools">
+          <div class="dash-period" aria-label="Dashboard date range">
+            <button type="button" class="btn ghost sm drange" data-range="all" aria-pressed="true">All</button>
+            <button type="button" class="btn ghost sm drange" data-range="today" aria-pressed="false">Today</button>
+            <button type="button" class="btn ghost sm drange" data-range="week" aria-pressed="false">This week</button>
+            <button type="button" class="btn ghost sm drange" data-range="month" aria-pressed="false">This month</button>
+          </div>
+          <div class="dash-actions">
+            <button type="button" class="btn ghost sm" id="notif-enable">Enable reminders</button>
+            <button type="button" class="btn ghost sm" id="report-export">Export reports CSV</button>
+            <button type="button" class="btn ghost sm" id="backup-export">Backup leads CSV</button>
+          </div>
+        </div>
+        <div id="followup-alert" class="box alert" hidden></div>
+        <section class="box score" aria-label="Scoreboard">
+          <div class="ring" id="ring"></div>
+          <div>
+            <div class="nums" id="nums"></div>
+            <div class="stripe" id="stripe"></div>
+            <div class="legend" id="legend"></div>
+          </div>
+        </section>
+        <div class="box prog" id="mt"></div>
+        <div class="box" style="padding: 18px">
+          <h3 class="dn" style="font-size: 18px; margin-bottom: 4px">
+            Course wise report
+          </h3>
+          <p class="empty" style="text-align: left; margin-bottom: 12px">
+            Tap a course row to see its leads on the Leads page.
+          </p>
+          <div class="tw"><table id="dtab"></table></div>
+        </div>
+        <div class="box" style="padding: 18px; margin-top: 18px">
+          <h3 class="dn" style="font-size: 18px; margin-bottom: 12px">
+            Lead source report
+          </h3>
+          <div class="tw"><table id="stab"></table></div>
+        </div>
+        <div class="box" style="padding: 18px; margin-top: 18px">
+          <h3 class="dn" style="font-size: 18px; margin-bottom: 12px">
+            Why leads were lost
+          </h3>
+          <div id="dr"></div>
+        </div>
+        <div class="box" style="padding: 18px; margin-top: 18px">
+          <h3 class="dn" style="font-size: 18px; margin-bottom: 12px">
+            Manager / owner report
+          </h3>
+          <div class="tw"><table id="otab"></table></div>
+        </div>
+        <div class="box backup-note" id="backup-note">
+          <b>Data backup reminder</b>
+          <span>Data is stored only in this browser. Export a CSV backup regularly; clearing browser data will remove it.</span>
+        </div>
+      </div>
+      <div id="v-fu" hidden>
+        <div class="courses" id="courses2"></div>
+        <div class="box prog">
+          <div class="row">
+            <h2 class="dn" style="font-size: 18px" id="ptxt"></h2>
+            <label style="margin: 0"
+              >Daily target
+              <input
+                id="tgt"
+                type="number"
+                min="1"
+                max="200"
+                style="width: 80px; display: inline-block"
+            /></label>
+          </div>
+          <div class="pb"><i id="pbar"></i></div>
+          <div class="week" id="week"></div>
+        </div>
+        <details class="box prog">
+          <summary>Syllabus links (Google Drive link for each course)</summary>
+          <div class="fgrid" id="sylgrid"></div>
+        </details>
+        <div class="fu">
+          <div>
+            <h3
+              class="dn"
+              style="font-size: 16px; margin-bottom: 12px"
+              id="qh"
+            ></h3>
+            <div id="queue"></div>
+          </div>
+          <div class="box" style="padding: 18px" id="comp"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth" id="auth" hidden>
+      <main class="a-main">
+        <div class="a-brand">Lead Tracker</div>
+        <form class="box a-card" id="aform" novalidate>
+          <h2 class="dn" id="atitle">Welcome back</h2>
+          <p class="asub" id="asub">Log in to see your leads.</p>
+          <div class="tabs" style="margin: 16px 0">
+            <button
+              type="button"
+              class="btn ghost tab"
+              id="a-login"
+              aria-pressed="true"
+            >
+              Log in</button
+            ><button
+              type="button"
+              class="btn ghost tab"
+              id="a-signup"
+              aria-pressed="false"
+            >
+              Sign up
+            </button>
+          </div>
+          <div id="a-namebox" hidden style="margin-bottom: 12px">
+            <label for="a-name">Your name</label
+            ><input id="a-name" autocomplete="name" />
+          </div>
+          <label for="a-email">Email</label
+          ><input
+            id="a-email"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+          />
+          <label for="a-pw" style="margin-top: 12px">Password</label>
+          <div class="pwrow">
+            <input
+              id="a-pw"
+              type="password"
+              autocomplete="current-password"
+            /><button type="button" class="btn ghost sm" id="a-eye">
+              Show
+            </button>
+          </div>
+          <p class="aerr" id="aerr" role="alert"></p>
+          <button
+            class="btn"
+            id="a-go"
+            type="submit"
+            style="width: 100%; margin-top: 14px"
+          >
+            Log in
+          </button>
+          <button
+            class="btn ghost"
+            id="a-demo"
+            type="button"
+            style="width: 100%; margin-top: 12px"
+          >
+            Try the demo account
+          </button>
+          <p class="anote">
+            Accounts and leads are stored only in this browser. This is a demo
+            login, not a secure server login.
+          </p>
+        </form>
+      </main>
+    </div>
+    <script src="js/auth.js"></script>
+    <div class="toast" id="toast" hidden role="status"></div>
+    <div class="ov" id="ov" hidden>
+      <form class="box sheet" id="form" autocomplete="off">
+        <h2 id="ftitle">New lead</h2>
+        <div class="fgrid">
+          <div>
+            <label for="f-name">Contact name</label
+            ><input id="f-name" required />
+          </div>
+          <div>
+            <label for="f-phone">Mobile number</label
+            ><input id="f-phone" type="tel" inputmode="tel" />
+          </div>
+          <div>
+            <label for="f-alt">Alternate number</label
+            ><input id="f-alt" type="tel" inputmode="tel" />
+          </div>
+          <div>
+            <label for="f-email">Email address</label
+            ><input id="f-email" type="email" />
+          </div>
+          <div>
+            <label for="f-age">Age</label
+            ><input id="f-age" type="number" min="1" max="99" />
+          </div>
+          <div>
+            <label for="f-city">City / District</label><input id="f-city" />
+          </div>
+          <div>
+            <label for="f-course">Course selected</label
+            ><select id="f-course"></select>
+          </div>
+          <div>
+            <label for="f-status">Lead stage</label
+            ><select id="f-status"></select>
+          </div>
+          <div>
+            <label for="f-source">Lead source</label
+            ><select id="f-source"></select>
+          </div>
+          <div>
+            <label for="f-ldate">Lead date</label
+            ><input id="f-ldate" type="date" />
+          </div>
+          <div>
+            <label for="f-owner">Lead owner</label><input id="f-owner" />
+          </div>
+          <div>
+            <label for="f-value">Course fee (₹)</label
+            ><input id="f-value" type="number" min="0" step="500" />
+          </div>
+          <div>
+            <label for="f-pay">Method of payment</label
+            ><select id="f-pay"></select>
+          </div>
+          <div>
+            <label for="f-down">Down payment (₹)</label
+            ><input id="f-down" type="number" min="0" step="500" />
+          </div>
+          <div>
+            <label for="f-wdate">Win date</label
+            ><input id="f-wdate" type="date" />
+          </div>
+          <div>
+            <label for="f-next">Next follow-up date</label
+            ><input id="f-next" type="date" />
+          </div>
+          <div style="grid-column: 1/-1">
+            <label for="f-notes">Notes</label
+            ><textarea id="f-notes" rows="3"></textarea>
+          </div>
+          <div style="grid-column: 1/-1">
+            <label>Lead history</label>
+            <div id="f-history" class="history-list"></div>
+          </div>
+        </div>
+        <p class="aerr" id="ferr" role="alert"></p>
+        <div class="bar" style="margin: 18px 0 0">
+          <button class="btn" type="submit">Save lead</button
+          ><button class="btn ghost" type="button" id="cancel">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <script src="js/app.js?v=9"></script>
+  </body>
+</html>
