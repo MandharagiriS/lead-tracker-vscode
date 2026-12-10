@@ -59,9 +59,9 @@ The login is a demo login, not real security. For real student data the next ste
 
 ## Pages
 
-- **Dashboard** win rate, win value, open pipeline, follow-ups due, monthly win target, course report, lead source report, reasons leads were lost.
+- **Dashboard** win rate, win value, open pipeline, follow-ups due, monthly win target, course report, lead source report, reasons leads were lost, and overdue browser notifications with a chime. Click **Enable sound reminders** and allow notifications; keep the app open for reminders.
 - **Leads** 14 filters, one straight line per lead, change status from the dropdown, call and WhatsApp links, duplicate phone check, CSV import and export.
-- **Follow-ups** daily list (overdue first), notes and next follow-up date, WhatsApp composer with templates and the course syllabus link, daily target tracker.
+- **Follow-ups** daily list (overdue first), notes and next follow-up date/time, WhatsApp composer with templates and the course syllabus link, daily target tracker.
 
 ## Publish on GitHub Pages
 
@@ -73,4 +73,4 @@ The login is a demo login, not real security. For real student data the next ste
 
 - Backend with login and a database so data is shared across devices
 - Split `js/app.js` into modules (leads, followups, dashboard, csv)
-- Reminders for overdue follow-ups
+- Background reminders when the app is closed (service worker/push notifications)

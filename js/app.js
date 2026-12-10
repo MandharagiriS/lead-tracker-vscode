@@ -294,6 +294,19 @@ function ageInfo(l) {
       ? { age: n, cls: "warm", text: n + " days" }
       : { age: n, cls: "cold", text: n + " days" };
 }
+function timeNow(d) {
+  d = d || new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function isOverdue(l, today, time) {
+  today = today || tdy();
+  time = time || timeNow();
+  return !!(
+    l.next &&
+    (l.next < today ||
+      (l.next === today && l.nextTime && l.nextTime <= time))
+  );
+}
 function addHistory(l, type, before, after) {
   if (before === after) return;
   l.history = Array.isArray(l.history) ? l.history : [];
@@ -328,17 +341,15 @@ function renderScore() {
     "%</text></svg><small>WIN RATE</small>";
   var open = ds.filter(function (l) { return l.status === "Pending" || l.status === "Processing"; }),
     today = tdy(),
+    now = timeNow(),
     overdue = ds.filter(function (l) {
-      return (
-        (l.status === "Pending" || l.status === "Processing") &&
-        l.next &&
-        l.next < today
-      );
+      return (l.status === "Pending" || l.status === "Processing") && isOverdue(l, today, now);
     }).length,
     dueToday = ds.filter(function (l) {
       return (
         (l.status === "Pending" || l.status === "Processing") &&
-        l.next === today
+        l.next === today &&
+        !isOverdue(l, today, now)
       );
     }).length;
   var items = [
@@ -456,7 +467,7 @@ function fmtD(x) {
 function renderBoard() {
   var shown = leads.filter(pass);
   var head =
-    "<thead><tr><th>Course</th><th>Name</th><th>Phone</th><th>Mail ID</th><th>City</th><th>Source</th><th>Owner</th><th>Lead date</th><th>Lead age</th><th>Next follow-up</th><th>Value</th><th>Status</th><th>Win date</th><th></th></tr></thead>";
+    "<thead><tr><th>Course</th><th>Name</th><th>Phone</th><th>Mail ID</th><th>City</th><th>Source</th><th>Owner</th><th>Lead date</th><th>Lead age</th><th>Next follow-up date &amp; time</th><th>Value</th><th>Status</th><th>Win date</th><th></th></tr></thead>";
   var rows = shown
     .map(function (l) {
       var opts = ST.map(function (o) {
@@ -716,6 +727,20 @@ function waNum(p) {
   if (d.length === 12 && d.slice(0, 2) === "91") return d;
   return "";
 }
+function nTime(v) {
+  v = String(v || "").trim();
+  if (!v) return "";
+  var m = v.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+  if (!m) return "";
+  var h = +m[1],
+    min = +m[2];
+  if (min > 59) return "";
+  if (m[3]) {
+    if (h < 1 || h > 12) return "";
+    h = (h % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0);
+  } else if (h > 23) return "";
+  return String(h).padStart(2, "0") + ":" + String(min).padStart(2, "0");
+}
 function ago(s) {
   if (!s) return "Never contacted";
   var n = Math.round(
@@ -730,27 +755,35 @@ function isDue(l, t) {
   );
 }
 function queue() {
-  var t = tdy();
+  var t = tdy(),
+    now = timeNow();
   return vis()
     .filter(function (l) {
       return isDue(l, t) || (l.status === "Win" && !l.admitDone);
     })
     .sort(function (a, b) {
-      var ra = a.next && a.next < t ? 0 : 1,
-        rb = b.next && b.next < t ? 0 : 1;
+      var ra = isOverdue(a, t, now) ? 0 : 1,
+        rb = isOverdue(b, t, now) ? 0 : 1,
+        ad = a.next || a.last || "",
+        bd = b.next || b.last || "";
       if (ra !== rb) return ra - rb;
-      return (a.next || a.last || "") < (b.next || b.last || "") ? -1 : 1;
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      var at = a.nextTime || "",
+        bt = b.nextTime || "";
+      return at < bt ? -1 : at > bt ? 1 : 0;
     });
 }
 function dueTxt(l) {
-  var t = tdy();
-  if (l.next && l.next < t) {
+  var t = tdy(),
+    now = timeNow();
+  if (isOverdue(l, t, now)) {
+    if (l.next === t && l.nextTime) return "Overdue since " + l.nextTime;
     var n = Math.round(
       (new Date(t + "T00:00:00") - new Date(l.next + "T00:00:00")) / 864e5,
     );
     return "Overdue " + n + (n === 1 ? " day" : " days");
   }
-  if (l.next) return "Due today";
+  if (l.next) return "Due today" + (l.nextTime ? " · " + l.nextTime : "");
   return ago(l.last);
 }
 function tplKey(l) {
@@ -835,7 +868,11 @@ function renderComp() {
     "</small>" +
     '<label for="c-next" style="margin-top:14px">Next follow-up date</label><input id="c-next" type="date" value="' +
     esc(l.next || "") +
-    '"><label for="c-notes" style="margin-top:12px">Notes</label><textarea id="c-notes" rows="2">' +
+    '"><label for="c-next-time" style="margin-top:12px">Next follow-up time</label><input id="c-next-time" type="time" value="' +
+    esc(l.nextTime || "") +
+    '"' +
+    (l.next ? "" : " disabled") +
+    '><label for="c-notes" style="margin-top:12px">Notes</label><textarea id="c-notes" rows="2">' +
     esc(l.notes || "") +
     '</textarea><label for="tpl" style="margin-top:12px">Template</label><select id="tpl">' +
     Object.keys(TPL)
@@ -919,10 +956,10 @@ function renderFU() {
     selId = null;
   if (!selId && q.length) selId = q[0].id;
   var overdueCount = q.filter(function (l) {
-    return l.next && l.next < t;
+    return isOverdue(l, t);
   }).length;
   var dueTodayCount = q.filter(function (l) {
-    return l.next === t;
+    return l.next === t && !isOverdue(l, t);
   }).length;
   $("qh").textContent =
     "Follow-ups today · " +
@@ -969,12 +1006,14 @@ function markSent(l) {
     b = fu.days[t] || 0,
     k = (msgDraft.id === l.id && msgDraft.k) || tplKey(l);
   leads = leads.map(function (x) {
+    var clearNext = x.next && x.next <= t;
     return x.id === l.id
       ? Object.assign({}, x, {
           last: t,
           sent: (x.sent || 0) + 1,
           admitDone: x.admitDone || k === "admit",
-          next: x.next && x.next <= t ? "" : x.next || "",
+          next: clearNext ? "" : x.next || "",
+          nextTime: clearNext ? "" : x.nextTime || "",
         })
       : x;
   });
@@ -1048,7 +1087,12 @@ $("comp").onchange = function (e) {
     msgDraft = { id: l.id, k: e.target.value, t: null };
     renderComp();
   } else if (e.target.id === "c-next") {
-    upd(l.id, { next: e.target.value });
+    upd(l.id, {
+      next: e.target.value,
+      nextTime: e.target.value ? l.nextTime || "" : "",
+    });
+  } else if (e.target.id === "c-next-time") {
+    upd(l.id, { nextTime: e.target.value });
   } else if (e.target.id === "c-notes") {
     upd(l.id, { notes: e.target.value.trim() }, true);
   }
@@ -1193,14 +1237,82 @@ function renderBackup() {
     note.innerHTML = "<b>Backup status</b><span>Last CSV backup: " + fmtD(last) + ". Clearing browser data will remove leads that are not backed up.</span>";
   }
 }
+var reminderAudio = null;
+var reminderSoundPrompted = false;
+function enableReminderSound() {
+  var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return Promise.resolve(false);
+  if (!reminderAudio) {
+    try {
+      reminderAudio = new AudioContextClass();
+    } catch (e) {
+      console.error("Could not create the reminder audio context.", e);
+      return Promise.resolve(false);
+    }
+  }
+  return reminderAudio.resume().then(
+    function () {
+      return reminderAudio.state === "running";
+    },
+    function (e) {
+      console.error("Could not enable reminder sound.", e);
+      return false;
+    },
+  );
+}
+function playReminderSound() {
+  if (!reminderAudio || reminderAudio.state !== "running") return false;
+  var now = reminderAudio.currentTime;
+  try {
+    [784, 1046.5].forEach(function (frequency, i) {
+      var start = now + i * 0.18,
+        end = start + 0.22,
+        oscillator = reminderAudio.createOscillator(),
+        gain = reminderAudio.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.07, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      oscillator.connect(gain);
+      gain.connect(reminderAudio.destination);
+      oscillator.start(start);
+      oscillator.stop(end);
+    });
+    return true;
+  } catch (e) {
+    console.error("Could not play the reminder sound.", e);
+    return false;
+  }
+}
+function reminderIds(key, currentIds) {
+  var raw = localStorage.getItem(key);
+  if (!raw) return [];
+  if (raw === "1") {
+    localStorage.setItem(key, JSON.stringify(currentIds));
+    return currentIds.slice();
+  }
+  try {
+    var ids = JSON.parse(raw);
+    if (Array.isArray(ids)) return ids;
+    console.error("Saved reminder state is not a list.");
+  } catch (e) {
+    console.error("Could not read saved reminder state.", e);
+  }
+  localStorage.setItem(key, "[]");
+  return [];
+}
 function renderReminder() {
-  var today = tdy();
-  var overdue = leads.filter(function (l) {
-    return (l.status === "Pending" || l.status === "Processing") && l.next && l.next < today;
-  }).length;
-  var due = leads.filter(function (l) {
-    return (l.status === "Pending" || l.status === "Processing") && l.next === today;
-  }).length;
+  var today = tdy(),
+    now = timeNow(),
+    overdueLeads = leads.filter(function (l) {
+      return (l.status === "Pending" || l.status === "Processing") && isOverdue(l, today, now);
+    }),
+    due = leads.filter(function (l) {
+      return (l.status === "Pending" || l.status === "Processing") &&
+        l.next === today && !isOverdue(l, today, now);
+    }).length,
+    overdue = overdueLeads.length;
   var el = $("followup-alert");
   if (!overdue && !due) {
     el.hidden = true;
@@ -1208,10 +1320,30 @@ function renderReminder() {
   }
   el.hidden = false;
   el.innerHTML = '<b>Follow-up reminder:</b> ' + overdue + " overdue · " + due + " due today.";
-  var key = "leadtracker:reminder:" + today;
-  if (overdue && "Notification" in window && Notification.permission === "granted" && !localStorage.getItem(key)) {
-    new Notification("Lead Tracker follow-ups", { body: overdue + " follow-ups overdue and " + due + " due today." });
-    localStorage.setItem(key, "1");
+  var key = "leadtracker:reminder:" + today,
+    soundKey = "leadtracker:reminder-sound:" + today,
+    ids = overdueLeads.map(function (l) { return l.id; }),
+    notified = reminderIds(key, ids),
+    sounded = reminderIds(soundKey, ids),
+    newNotifications = overdueLeads.filter(function (l) { return notified.indexOf(l.id) < 0; }),
+    newSounds = overdueLeads.filter(function (l) { return sounded.indexOf(l.id) < 0; });
+  if (overdue && "Notification" in window && Notification.permission === "granted") {
+    if (newNotifications.length) {
+      new Notification("Lead Tracker follow-ups", {
+        body: newNotifications.length + " new follow-up" +
+          (newNotifications.length === 1 ? " is" : "s are") +
+          " overdue. " + due + " due today.",
+      });
+      localStorage.setItem(key, JSON.stringify(notified.concat(newNotifications.map(function (l) { return l.id; }))));
+    }
+    if (newSounds.length) {
+      if (playReminderSound()) {
+        localStorage.setItem(soundKey, JSON.stringify(sounded.concat(newSounds.map(function (l) { return l.id; }))));
+      } else if (!reminderSoundPrompted) {
+        reminderSoundPrompted = true;
+        toastMsg("Overdue reminder sent. Click Enable sound reminders to hear the chime.");
+      }
+    }
   }
 }
 function render() {
@@ -1318,6 +1450,7 @@ var FM = {
   down: "f-down",
   wdate: "f-wdate",
   next: "f-next",
+  nextTime: "f-nexttime",
   notes: "f-notes",
 };
 function openForm(l) {
@@ -1332,6 +1465,8 @@ function openForm(l) {
   Object.keys(FM).forEach(function (k) {
     $(FM[k]).value = d[k] == null ? "" : d[k];
   });
+  $("f-nexttime").disabled = !d.next;
+  $("f-nexttime-hint").hidden = !!d.next;
   $("ferr").textContent = "";
   $("f-history").innerHTML = l && l.history && l.history.length
     ? l.history.slice(0, 8).map(function (h) {
@@ -1343,6 +1478,11 @@ function openForm(l) {
 }
 $("add").onclick = function () {
   openForm(null);
+};
+$("f-next").onchange = function () {
+  $("f-nexttime").disabled = !this.value;
+  $("f-nexttime-hint").hidden = !!this.value;
+  if (!this.value) $("f-nexttime").value = "";
 };
 $("cancel").onclick = function () {
   $("ov").hidden = true;
@@ -1360,6 +1500,7 @@ $("form").onsubmit = function (e) {
     var v = $(FM[k]).value.trim();
     d[k] = k === "age" ? +v || "" : k === "value" || k === "down" ? +v || 0 : v;
   });
+  if (!d.next) d.nextTime = "";
   if (!d.name) return;
   d.status = d.status || "Pending";
   var dup = findDup(d, editId);
@@ -1472,12 +1613,13 @@ function phoneCell(l) {
 function nextCell(l) {
   if (!l.next) return "";
   var od =
-    l.next < tdy() && (l.status === "Pending" || l.status === "Processing");
+    isOverdue(l) && (l.status === "Pending" || l.status === "Processing");
   return (
     '<span style="' +
     (od ? "color:#9F1239;font-weight:800" : "") +
     '">' +
     esc(fmtD(l.next)) +
+    (l.nextTime ? " · " + esc(l.nextTime) : "") +
     (od ? " (overdue)" : "") +
     "</span>"
   );
@@ -1618,6 +1760,7 @@ var CSVH = [
   ["Lead Owner", "owner"],
   ["Lead Date", "ldate"],
   ["Next Follow-up", "next"],
+  ["Next Follow-up Time", "nextTime"],
   ["Win Date", "wdate"],
   ["Course Fee", "value"],
   ["Method Of Payment", "pay"],
@@ -1723,6 +1866,8 @@ var SYN = {
   leaddate: "ldate",
   nextfollowup: "next",
   nextfollowupdate: "next",
+  nextfollowuptime: "nextTime",
+  followuptime: "nextTime",
   windate: "wdate",
   coursefee: "value",
   value: "value",
@@ -1818,6 +1963,7 @@ $("csvfile").onchange = function () {
     var add = 0,
       dup = 0,
       bad = 0,
+      badTime = 0,
       t = tdy();
     rows.forEach(function (r, i) {
       var o = {};
@@ -1827,6 +1973,12 @@ $("csvfile").onchange = function () {
       var course = nCourse(o.course);
       if (!o.name || !course) {
         bad++;
+        return;
+      }
+      var nextDate = nDate(o.next),
+        nextTime = nTime(o.nextTime);
+      if (o.nextTime && (!nextDate || !nextTime)) {
+        badTime++;
         return;
       }
       var d = {
@@ -1842,7 +1994,8 @@ $("csvfile").onchange = function () {
         source: pick(SRC, o.source) || (o.source ? "Other" : ""),
         owner: o.owner || (window.ME ? ME.name : ""),
         ldate: nDate(o.ldate) || t,
-        next: nDate(o.next),
+        next: nextDate,
+        nextTime: nextDate ? nextTime : "",
         wdate: nDate(o.wdate),
         value: +String(o.value || "").replace(/[^0-9.]/g, "") || 0,
         pay: pick(PAY, o.pay),
@@ -1869,7 +2022,8 @@ $("csvfile").onchange = function () {
       add +
         " imported" +
         (dup ? ", " + dup + " duplicates skipped" : "") +
-        (bad ? ", " + bad + " skipped (no name or unknown course)" : ""),
+        (bad ? ", " + bad + " skipped (no name or unknown course)" : "") +
+        (badTime ? ", " + badTime + " skipped (invalid follow-up date/time)" : ""),
     );
   };
   rd.readAsText(f);
@@ -1895,8 +2049,21 @@ $("notif-enable").onclick = function () {
     toastMsg("Browser notifications are not supported here.");
     return;
   }
+  var soundReady = enableReminderSound();
   Notification.requestPermission().then(function (p) {
-    toastMsg(p === "granted" ? "Follow-up reminders enabled" : "Notification permission not granted");
+    soundReady.then(function (ready) {
+      if (p === "granted" && ready) renderReminder();
+      toastMsg(
+        p === "granted" && ready
+          ? "Follow-up notifications and sound enabled."
+          : p === "granted"
+            ? "Notifications enabled, but sound could not start."
+            : "Notification permission not granted.",
+      );
+    });
+  }, function (e) {
+    console.error("Could not request notification permission.", e);
+    toastMsg("Could not enable browser notifications.");
   });
 };
 $("backup-export").onclick = function () {
@@ -1939,3 +2106,7 @@ $("report-export").onclick = function () {
 };
 render();
 route();
+setInterval(function () {
+  renderReminder();
+  renderScore();
+}, 30000);
