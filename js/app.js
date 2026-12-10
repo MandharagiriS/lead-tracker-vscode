@@ -417,9 +417,6 @@ var F = {
   owner: "",
   city: "",
   pay: "",
-  bg: "",
-  qual: "",
-  missed: "",
   ld1: "",
   ld2: "",
   nextTime: "",
@@ -432,9 +429,6 @@ function pass(l) {
   if (F.source && l.source !== F.source) return false;
   if (F.owner && l.owner !== F.owner) return false;
   if (F.pay && l.pay !== F.pay) return false;
-  if (F.bg && l.bg !== F.bg) return false;
-  if (F.qual && l.qual !== F.qual) return false;
-  if (F.missed && (l.missed || "No") !== F.missed) return false;
   if (
     F.city &&
     String(l.city || "")
@@ -555,9 +549,6 @@ var FD = [
   ["owner", "Lead Owner", "select", []],
   ["city", "City / District", "text"],
   ["pay", "Method Of Payment", "select", PAY],
-  ["bg", "Your background", "select", BG],
-  ["qual", "Highest qualification", "select", QUAL],
-  ["missed", "Call Missed by User", "select", ["Yes", "No"]],
   ["ld1", "Lead Date from", "date"],
   ["ld2", "Lead Date to", "date"],
   ["nextTime", "Next Follow-up Time", "time"],
