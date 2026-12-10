@@ -873,9 +873,9 @@ function renderComp() {
     esc(l.next || "") +
     '"><label for="c-next-time" style="margin-top:12px">Next follow-up time</label><input id="c-next-time" type="time" value="' +
     esc(l.nextTime || "") +
-    '"' +
-    (l.next ? "" : " disabled") +
-    '><label for="c-notes" style="margin-top:12px">Notes</label><textarea id="c-notes" rows="2">' +
+    '"><small id="c-next-time-hint"' +
+    (l.next ? " hidden" : "") +
+    '>Set a follow-up date too to save a time.</small><label for="c-notes" style="margin-top:12px">Notes</label><textarea id="c-notes" rows="2">' +
     esc(l.notes || "") +
     '</textarea><label for="tpl" style="margin-top:12px">Template</label><select id="tpl">' +
     Object.keys(TPL)
@@ -1090,11 +1090,18 @@ $("comp").onchange = function (e) {
     msgDraft = { id: l.id, k: e.target.value, t: null };
     renderComp();
   } else if (e.target.id === "c-next") {
+    if (!e.target.value && l.nextTime)
+      toastMsg("Time cleared because the follow-up date was removed.");
     upd(l.id, {
       next: e.target.value,
       nextTime: e.target.value ? l.nextTime || "" : "",
     });
   } else if (e.target.id === "c-next-time") {
+    if (!l.next && e.target.value) {
+      toastMsg("Choose a follow-up date before saving a time.");
+      renderComp();
+      return;
+    }
     upd(l.id, { nextTime: e.target.value });
   } else if (e.target.id === "c-notes") {
     upd(l.id, { notes: e.target.value.trim() }, true);
@@ -1468,7 +1475,6 @@ function openForm(l) {
   Object.keys(FM).forEach(function (k) {
     $(FM[k]).value = d[k] == null ? "" : d[k];
   });
-  $("f-nexttime").disabled = !d.next;
   $("f-nexttime-hint").hidden = !!d.next;
   $("ferr").textContent = "";
   $("f-history").innerHTML = l && l.history && l.history.length
@@ -1483,9 +1489,7 @@ $("add").onclick = function () {
   openForm(null);
 };
 $("f-next").onchange = function () {
-  $("f-nexttime").disabled = !this.value;
   $("f-nexttime-hint").hidden = !!this.value;
-  if (!this.value) $("f-nexttime").value = "";
 };
 $("cancel").onclick = function () {
   $("ov").hidden = true;
@@ -1503,8 +1507,12 @@ $("form").onsubmit = function (e) {
     var v = $(FM[k]).value.trim();
     d[k] = k === "age" ? +v || "" : k === "value" || k === "down" ? +v || 0 : v;
   });
-  if (!d.next) d.nextTime = "";
   if (!d.name) return;
+  if (d.nextTime && !d.next) {
+    $("ferr").textContent =
+      "Choose a next follow-up date when a time is set.";
+    return;
+  }
   d.status = d.status || "Pending";
   var dup = findDup(d, editId);
   if (dup) {
