@@ -1634,6 +1634,7 @@ textarea::placeholder {
 }
 .sheet {
   background: var(--surface);
+  overflow-y: auto;
 }
 .toast {
   background: var(--accent);
