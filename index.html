@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=15" />
+    <link rel="stylesheet" href="css/styles.css?v=16" />
   </head>
   <body>
     <div class="wrap">
@@ -305,7 +305,22 @@
         </div>
       </form>
     </div>
+    <div class="ov" id="detail-ov" hidden>
+      <section
+        class="box sheet detail-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-title"
+      >
+        <h2 id="detail-title">Lead details</h2>
+        <div class="detail-grid" id="detail-content"></div>
+        <div class="bar" style="margin: 18px 0 0">
+          <button class="btn" type="button" id="detail-edit">Edit lead</button>
+          <button class="btn ghost" type="button" id="detail-close">Close</button>
+        </div>
+      </section>
+    </div>
 
-    <script src="js/app.js?v=22"></script>
+    <script src="js/app.js?v=23"></script>
   </body>
 </html>

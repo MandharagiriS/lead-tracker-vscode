@@ -480,20 +480,22 @@ function renderBoard() {
           ? '<button class="btn sm" data-act="del" data-id="' +
             l.id +
             '">Confirm</button><button class="btn ghost sm" data-act="keep">Keep</button>'
-          : '<button class="btn ghost sm" data-act="edit" data-id="' +
-            l.id +
-            '">Edit</button><button class="btn ghost sm" data-act="del" data-id="' +
+          : '<button class="btn ghost sm" data-act="del" data-id="' +
             l.id +
             '">Delete</button>';
       var age = ageInfo(l);
       return (
-        '<tr><td><span class="m" style="--c:' +
+        '<tr class="lead-row" data-id="' +
+        esc(l.id) +
+        '"><td><span class="m" style="--c:' +
         (CC[l.course] || "#555") +
         '">' +
         esc(sc(l.course)) +
-        "</span></td><td><strong>" +
+        '</span></td><td><button class="lead-open" type="button" data-act="open" data-id="' +
+        esc(l.id) +
+        '">' +
         esc(l.name) +
-        "</strong></td><td>" +
+        "</button></td><td>" +
         phoneCell(l) +
         (l.missed === "Yes"
           ? ' <small style="color:#9F1239;font-weight:800">missed</small>'
@@ -540,6 +542,51 @@ function renderBoard() {
       return F[k];
     }).length + (cf.length ? 1 : 0);
   $("fcount").textContent = n ? "(" + n + " active)" : "";
+}
+function openLeadDetails(id) {
+  var l = leads.filter(function (x) {
+    return x.id === id;
+  })[0];
+  if (!l) return;
+  function item(label, value) {
+    if (value == null || value === "") return "";
+    return (
+      '<div class="detail-item"><small>' +
+      esc(label) +
+      "</small><strong>" +
+      esc(value) +
+      "</strong></div>"
+    );
+  }
+  var followup = l.next
+    ? fmtD(l.next) + (l.nextTime ? " · " + l.nextTime : "")
+    : "";
+  $("detail-title").textContent = l.name;
+  $("detail-content").innerHTML = [
+    item("Course", l.course),
+    item("Status", l.status),
+    item("Mobile number", l.phone),
+    item("Alternate number", l.alt),
+    item("Email address", l.email),
+    item("City / District", l.city),
+    item("Lead source", l.source),
+    item("Lead owner", l.owner),
+    item("Lead date", fmtD(l.ldate)),
+    item("Lead age", ageInfo(l).text),
+    item("Next follow-up", followup),
+    item("Win date", fmtD(l.wdate)),
+    item("Course fee", +l.value ? inr(l.value) : ""),
+    item("Method of payment", l.pay),
+    item("Down payment", +l.down ? inr(l.down) : ""),
+    item("Call missed", l.missed === "Yes" ? "Yes" : ""),
+    item("Background", l.bg),
+    item("Highest qualification", l.qual),
+    item("Notes", l.notes),
+    item("Dead reason", l.dead),
+  ].join("");
+  $("detail-edit").dataset.id = l.id;
+  $("detail-ov").hidden = false;
+  $("detail-close").focus();
 }
 var FD = [
   ["q", "Contact name / mobile / email", "text"],
@@ -1547,29 +1594,50 @@ function csChange(e) {
 $("courses2").onchange = csChange;
 $("board").onclick = function (e) {
   var b = e.target.closest("button");
-  if (!b) return;
-  var id = +b.dataset.id,
-    a = b.dataset.act;
-  if (a === "edit") {
-    openForm(
-      leads.filter(function (l) {
-        return l.id === id;
-      })[0],
-    );
-  } else if (a === "del") {
-    if (pendingDel === id) {
-      leads = leads.filter(function (l) {
-        return l.id !== id;
-      });
+  if (b) {
+    var id = +b.dataset.id,
+      a = b.dataset.act;
+    if (a === "open") {
+      openLeadDetails(id);
+    } else if (a === "del") {
+      if (pendingDel === id) {
+        leads = leads.filter(function (l) {
+          return l.id !== id;
+        });
+        pendingDel = null;
+        save();
+      } else {
+        pendingDel = id;
+      }
+      render();
+    } else if (a === "keep") {
       pendingDel = null;
-      save();
-    } else {
-      pendingDel = id;
+      render();
     }
-    render();
-  } else if (a === "keep") {
-    pendingDel = null;
-    render();
+    return;
+  }
+  if (e.target.closest("a,select,input")) return;
+  var row = e.target.closest("tr.lead-row");
+  if (row) openLeadDetails(+row.dataset.id);
+};
+$("detail-edit").onclick = function () {
+  var id = +this.dataset.id,
+    lead = leads.filter(function (l) {
+      return l.id === id;
+    })[0];
+  $("detail-ov").hidden = true;
+  if (lead) openForm(lead);
+};
+$("detail-close").onclick = function () {
+  $("detail-ov").hidden = true;
+};
+$("detail-ov").onclick = function (e) {
+  if (e.target === $("detail-ov")) $("detail-ov").hidden = true;
+};
+document.onkeydown = function (e) {
+  if (e.key === "Escape") {
+    $("ov").hidden = true;
+    $("detail-ov").hidden = true;
   }
 };
 $("board").onchange = function (e) {

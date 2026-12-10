@@ -60,7 +60,7 @@ The login is a demo login, not real security. For real student data the next ste
 ## Pages
 
 - **Dashboard** win rate, win value, open pipeline, follow-ups due, monthly win target, course report, lead source report, reasons leads were lost, and overdue browser notifications with a chime. Click **Enable sound reminders** and allow notifications; keep the app open for reminders.
-- **Leads** 12 filters, including next follow-up time, one straight line per lead, change status from the dropdown, call and WhatsApp links, duplicate phone check, CSV import and export.
+- **Leads** 12 filters, including next follow-up time, click a lead to view its details and edit it, change status from the dropdown, call and WhatsApp links, duplicate phone check, CSV import and export.
 - **Follow-ups** daily list (overdue first), notes and next follow-up date/time, WhatsApp composer with templates and the course syllabus link, daily target tracker.
 
 ## Publish on GitHub Pages

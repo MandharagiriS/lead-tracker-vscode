@@ -848,6 +848,48 @@ textarea {
 .lt tbody tr:hover {
   background: var(--track);
 }
+.lt tbody tr.lead-row {
+  cursor: pointer;
+}
+.lead-open {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.lead-open:hover,
+.lead-open:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.detail-sheet {
+  max-width: 720px;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.detail-item {
+  min-width: 0;
+  padding: 10px;
+  background: var(--track);
+  border-radius: 8px;
+}
+.detail-item small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.detail-item strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .lt .m {
   display: inline-block;
   background: var(--c);
