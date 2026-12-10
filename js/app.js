@@ -422,6 +422,7 @@ var F = {
   missed: "",
   ld1: "",
   ld2: "",
+  nextTime: "",
   wd1: "",
   wd2: "",
 };
@@ -443,6 +444,7 @@ function pass(l) {
     return false;
   if (F.ld1 && !(l.ldate && l.ldate >= F.ld1)) return false;
   if (F.ld2 && !(l.ldate && l.ldate <= F.ld2)) return false;
+  if (F.nextTime && l.nextTime !== F.nextTime) return false;
   if (F.wd1 && !(l.wdate && l.wdate >= F.wd1)) return false;
   if (F.wd2 && !(l.wdate && l.wdate <= F.wd2)) return false;
   if (
@@ -558,6 +560,7 @@ var FD = [
   ["missed", "Call Missed by User", "select", ["Yes", "No"]],
   ["ld1", "Lead Date from", "date"],
   ["ld2", "Lead Date to", "date"],
+  ["nextTime", "Next Follow-up Time", "time"],
   ["wd1", "Win Date from", "date"],
   ["wd2", "Win Date to", "date"],
 ];
