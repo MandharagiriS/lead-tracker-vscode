@@ -1656,6 +1656,7 @@ textarea::placeholder {
     background-size: auto, auto, 24px 24px, 24px 24px;
   }
   .wrap { padding: 0 12px 32px; }
+  .wrap::before { margin: 0 -12px; }
   header { align-items: center; }
   header h1 { font-size: 28px; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
