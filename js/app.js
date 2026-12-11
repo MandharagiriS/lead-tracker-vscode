@@ -228,10 +228,15 @@ function load() {
   } catch (e) {}
   return ME && ME.email === "demo@leadtracker.app" ? seed() : [];
 }
-function save() {
+function save(previous) {
   try {
     localStorage.setItem(KEY, JSON.stringify(leads));
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    leads = previous;
+    toastMsg("Could not save leads to browser storage. Your changes were not saved.");
+    return false;
+  }
 }
 var leads = load();
 var $ = function (id) {
@@ -309,7 +314,7 @@ function isOverdue(l, today, time) {
 }
 function addHistory(l, type, before, after) {
   if (before === after) return;
-  l.history = Array.isArray(l.history) ? l.history : [];
+  l.history = Array.isArray(l.history) ? l.history.slice() : [];
   l.history.unshift({
     date: tdy(),
     time: new Date().toISOString(),
@@ -1043,6 +1048,7 @@ function renderFU() {
   renderComp();
 }
 function markSent(l) {
+  var previous = leads;
   var t = tdy(),
     b = fu.days[t] || 0,
     k = (msgDraft.id === l.id && msgDraft.k) || tplKey(l);
@@ -1058,7 +1064,7 @@ function markSent(l) {
         })
       : x;
   });
-  save();
+  if (!save(previous)) return;
   fu.days[t] = b + 1;
   saveFU();
   msgDraft = {};
@@ -1115,11 +1121,11 @@ $("comp").oninput = function (e) {
       encodeURIComponent(e.target.value);
 };
 function upd(id, ch, quiet) {
+  var previous = leads;
   leads = leads.map(function (x) {
     return x.id === id ? Object.assign({}, x, ch) : x;
   });
-  save();
-  if (!quiet) render();
+  if (!save(previous) || !quiet) render();
 }
 $("comp").onchange = function (e) {
   var l = cur();
@@ -1275,7 +1281,7 @@ function renderOwner() {
 }
 function renderBackup() {
   var last = "";
-  try { last = localStorage.getItem("leadtracker:last-backup") || ""; } catch (e) {}
+  try { last = localStorage.getItem(KEY + ":last-backup") || ""; } catch (e) {}
   if (!last) return;
   var days = Math.max(0, Math.round((new Date(tdy() + "T00:00:00") - new Date(last + "T00:00:00")) / 864e5));
   var note = $("backup-note");
@@ -1286,47 +1292,33 @@ function renderBackup() {
   }
 }
 var reminderAudio = null;
-var reminderSoundPrompted = false;
+var reminderClip = null;
 function enableReminderSound() {
   var AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return Promise.resolve(false);
-  if (!reminderAudio) {
+  return (async function () {
     try {
-      reminderAudio = new AudioContextClass();
-    } catch (e) {
-      console.error("Could not create the reminder audio context.", e);
-      return Promise.resolve(false);
-    }
-  }
-  return reminderAudio.resume().then(
-    function () {
+      if (!reminderAudio) reminderAudio = new AudioContextClass();
+      await reminderAudio.resume();
+      if (!reminderClip) {
+        var response = await fetch("assets/overdue-reminder.mp3");
+        if (!response.ok) throw new Error("Reminder sound could not be downloaded.");
+        reminderClip = await reminderAudio.decodeAudioData(await response.arrayBuffer());
+      }
       return reminderAudio.state === "running";
-    },
-    function (e) {
+    } catch (e) {
       console.error("Could not enable reminder sound.", e);
       return false;
-    },
-  );
+    }
+  })();
 }
 function playReminderSound() {
-  if (!reminderAudio || reminderAudio.state !== "running") return false;
-  var now = reminderAudio.currentTime;
+  if (!reminderClip || reminderAudio.state !== "running") return false;
   try {
-    [784, 1046.5].forEach(function (frequency, i) {
-      var start = now + i * 0.18,
-        end = start + 0.22,
-        oscillator = reminderAudio.createOscillator(),
-        gain = reminderAudio.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.07, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, end);
-      oscillator.connect(gain);
-      gain.connect(reminderAudio.destination);
-      oscillator.start(start);
-      oscillator.stop(end);
-    });
+    var source = reminderAudio.createBufferSource();
+    source.buffer = reminderClip;
+    source.connect(reminderAudio.destination);
+    source.start();
     return true;
   } catch (e) {
     console.error("Could not play the reminder sound.", e);
@@ -1369,12 +1361,16 @@ function renderReminder() {
   el.hidden = false;
   el.innerHTML = '<b>Follow-up reminder:</b> ' + overdue + " overdue · " + due + " due today.";
   var key = "leadtracker:reminder:" + today,
-    soundKey = "leadtracker:reminder-sound:" + today,
+    soundKey = KEY + ":reminder-sound:" + today,
     ids = overdueLeads.map(function (l) { return l.id; }),
     notified = reminderIds(key, ids),
-    sounded = reminderIds(soundKey, ids),
+    schedules = overdueLeads.map(function (l) { return JSON.stringify([l.id, l.next, l.nextTime || ""]); }),
+    sounded = reminderIds(soundKey, schedules),
     newNotifications = overdueLeads.filter(function (l) { return notified.indexOf(l.id) < 0; }),
-    newSounds = overdueLeads.filter(function (l) { return sounded.indexOf(l.id) < 0; });
+    newSounds = schedules.filter(function (id) { return sounded.indexOf(id) < 0; });
+  if (newSounds.length && playReminderSound()) {
+    localStorage.setItem(soundKey, JSON.stringify(sounded.concat(newSounds)));
+  }
   if (overdue && "Notification" in window && Notification.permission === "granted") {
     if (newNotifications.length) {
       new Notification("Lead Tracker follow-ups", {
@@ -1383,14 +1379,6 @@ function renderReminder() {
           " overdue. " + due + " due today.",
       });
       localStorage.setItem(key, JSON.stringify(notified.concat(newNotifications.map(function (l) { return l.id; }))));
-    }
-    if (newSounds.length) {
-      if (playReminderSound()) {
-        localStorage.setItem(soundKey, JSON.stringify(sounded.concat(newSounds.map(function (l) { return l.id; }))));
-      } else if (!reminderSoundPrompted) {
-        reminderSoundPrompted = true;
-        toastMsg("Overdue reminder sent. Click Enable sound reminders to hear the chime.");
-      }
     }
   }
 }
@@ -1433,6 +1421,7 @@ function boom() {
   }
 }
 function setStatus(id, s) {
+  var previous = leads;
   var old = leads.filter(function (l) {
     return l.id === id;
   })[0];
@@ -1445,9 +1434,9 @@ function setStatus(id, s) {
     addHistory(n, "Status", l.status, s);
     return n;
   });
-  save();
+  var saved = save(previous);
   render();
-  if (s === "Win" && old && old.status !== "Win") {
+  if (saved && s === "Win" && old && old.status !== "Win") {
     boom();
     var t = $("toast");
     t.textContent = "🎉 " + old.name + " is a Win! " + inr(old.value);
@@ -1566,6 +1555,7 @@ $("form").onsubmit = function (e) {
   }
   $("ferr").textContent = "";
   d.wdate = d.status === "Win" ? d.wdate || tdy() : "";
+  var previous = leads;
   if (editId) {
     leads = leads.map(function (l) {
       if (l.id !== editId) return l;
@@ -1579,9 +1569,12 @@ $("form").onsubmit = function (e) {
     d.id = Date.now();
     d.history = [{ date: tdy(), time: new Date().toISOString(), type: "Created", from: "", to: d.status || "Pending" }];
     if (d.owner) d.history.push({ date: tdy(), time: new Date().toISOString(), type: "Owner", from: "", to: d.owner });
-    leads.unshift(d);
+    leads = [d].concat(leads);
   }
-  save();
+  if (!save(previous)) {
+    $("ferr").textContent = "Could not save the lead to browser storage. Your edits are still in this form.";
+    return;
+  }
   $("ov").hidden = true;
   render();
 };
@@ -1601,11 +1594,11 @@ $("board").onclick = function (e) {
       openLeadDetails(id);
     } else if (a === "del") {
       if (pendingDel === id) {
+        var previous = leads;
         leads = leads.filter(function (l) {
           return l.id !== id;
         });
-        pendingDel = null;
-        save();
+        if (save(previous)) pendingDel = null;
       } else {
         pendingDel = id;
       }
@@ -1841,41 +1834,22 @@ var CSVH = [
   ["Dead Reason", "dead"],
   ["Notes", "notes"],
 ];
+var CSV_TEXT_MARKER = "Lead Tracker CSV text encoding v1";
 function csvq(v) {
   v = String(v == null ? "" : v);
+  if (/^(?:'|\s*[=+\-@]|[\t\r\n])/.test(v)) v = "'" + v;
   return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
+function exportLeads(records, prefix) {
+  var rows = [CSVH.map(function (h) { return h[0]; }).concat(CSV_TEXT_MARKER)];
+  records.forEach(function (l) {
+    rows.push(CSVH.map(function (h) { return l[h[1]]; }).concat(""));
+  });
+  downloadCsv(prefix + tdy() + ".csv", rows);
+  toastMsg("Exported " + records.length + " leads");
+}
 $("csvout").onclick = function () {
-  var rows = [
-    CSVH.map(function (h) {
-      return h[0];
-    }),
-  ].concat(
-    leads.filter(pass).map(function (l) {
-      return CSVH.map(function (h) {
-        return l[h[1]];
-      });
-    }),
-  );
-  var txt =
-    "\ufeff" +
-    rows
-      .map(function (r) {
-        return r.map(csvq).join(",");
-      })
-      .join("\r\n");
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([txt], { type: "text/csv;charset=utf-8" }),
-  );
-  a.download = "leads-" + tdy() + ".csv";
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(function () {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 500);
-  toastMsg("Exported " + (rows.length - 1) + " leads");
+  exportLeads(leads.filter(pass), "leads-");
 };
 function csvParse(t) {
   var r = [],
@@ -2020,8 +1994,10 @@ $("csvfile").onchange = function () {
   var inp = this;
   var rd = new FileReader();
   rd.onload = function () {
-    var rows = csvParse(String(rd.result)),
-      hd = (rows.shift() || []).map(function (h) {
+    var rows = csvParse(String(rd.result));
+    var headers = rows.shift() || [];
+    var encoded = headers.indexOf(CSV_TEXT_MARKER) !== -1;
+    var hd = headers.map(function (h) {
         return (
           SYN[
             String(h)
@@ -2030,6 +2006,8 @@ $("csvfile").onchange = function () {
           ] || ""
         );
       });
+    var previous = leads;
+    leads = leads.slice();
     var add = 0,
       dup = 0,
       bad = 0,
@@ -2038,7 +2016,10 @@ $("csvfile").onchange = function () {
     rows.forEach(function (r, i) {
       var o = {};
       hd.forEach(function (k, j) {
-        if (k) o[k] = (r[j] || "").trim();
+        if (k) {
+          var value = r[j] || "";
+          o[k] = (encoded ? value.replace(/^'/, "") : value).trim();
+        }
       });
       var course = nCourse(o.course);
       if (!o.name || !course) {
@@ -2085,9 +2066,9 @@ $("csvfile").onchange = function () {
       leads.unshift(d);
       add++;
     });
-    save();
-    render();
     inp.value = "";
+    if (!save(previous)) return;
+    render();
     toastMsg(
       add +
         " imported" +
@@ -2114,33 +2095,29 @@ document.querySelectorAll(".drange").forEach(function (b) {
     render();
   };
 });
-$("notif-enable").onclick = function () {
-  if (!("Notification" in window)) {
-    toastMsg("Browser notifications are not supported here.");
-    return;
+$("notif-enable").onclick = async function () {
+  this.disabled = true;
+  try {
+    var soundReady = enableReminderSound();
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().then(function () {
+        renderReminder();
+      }).catch(function (e) {
+        console.error("Could not request notification permission.", e);
+      });
+    }
+    var ready = await soundReady;
+    toastMsg(ready ? "Follow-up sound enabled." : "Could not load the reminder sound. Open the app through Live Server and try again.");
+    if (ready) renderReminder();
+  } finally {
+    this.disabled = false;
   }
-  var soundReady = enableReminderSound();
-  Notification.requestPermission().then(function (p) {
-    soundReady.then(function (ready) {
-      if (p === "granted" && ready) renderReminder();
-      toastMsg(
-        p === "granted" && ready
-          ? "Follow-up notifications and sound enabled."
-          : p === "granted"
-            ? "Notifications enabled, but sound could not start."
-            : "Notification permission not granted.",
-      );
-    });
-  }, function (e) {
-    console.error("Could not request notification permission.", e);
-    toastMsg("Could not enable browser notifications.");
-  });
 };
 $("backup-export").onclick = function () {
-  $("csvout").click();
-  try { localStorage.setItem("leadtracker:last-backup", tdy()); } catch (e) {}
+  exportLeads(leads, "leads-backup-");
+  try { localStorage.setItem(KEY + ":last-backup", tdy()); } catch (e) {}
   var note = $("backup-note");
-  note.innerHTML = "<b>Backup completed</b><span>Leads CSV exported today. Keep the file outside this browser as a recovery copy.</span>";
+  note.innerHTML = "<b>Backup download started</b><span>Keep the CSV outside this browser as a recovery copy.</span>";
 };
 function downloadCsv(filename, rows) {
   var txt = "\ufeff" + rows.map(function (r) { return r.map(csvq).join(","); }).join("\r\n");
@@ -2155,7 +2132,7 @@ $("report-export").onclick = function () {
   var ds = rangeLeads(), rows = [["Report", "Name", "Leads", "Pending", "Processing", "Win", "Dead", "Win rate"]];
   function addRows(label, field, values) {
     values.forEach(function (v) {
-      var a = ds.filter(function (l) { return (l[field] || "") === v; });
+      var a = ds.filter(function (l) { return (l[field] || (field === "owner" ? "Unassigned" : "")) === v; });
       if (!a.length) return;
       var wins = a.filter(function (l) { return l.status === "Win"; }).length;
       rows.push([label, v || "Not set", a.length,
